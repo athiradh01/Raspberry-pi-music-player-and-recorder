@@ -30,17 +30,17 @@ _REPEAT_PNG_B64  = "PHN2ZyB2ZXJzaW9uPSIxLjEiIGlkPSJMYXllcl8xIiB4bWxucz0iaHR0cDov
 def _icon_from_b64(b64_str, display_size=24):
     data = _b64.b64decode(b64_str)
     renderer = QSvgRenderer(data)
-    native = 500
-    px = QPixmap(native, native)
+    # Render at 4x device pixel ratio for crisp HiDPI icons
+    scale = 4
+    render_size = display_size * scale
+    px = QPixmap(render_size, render_size)
     px.fill(Qt.transparent)
     painter = QPainter(px)
     painter.setRenderHint(QPainter.Antialiasing)
     painter.setRenderHint(QPainter.SmoothPixmapTransform)
     renderer.render(painter)
     painter.end()
-    px = px.scaled(display_size * 2, display_size * 2,
-                   Qt.KeepAspectRatio, Qt.SmoothTransformation)
-    px.setDevicePixelRatio(2.0)
+    px.setDevicePixelRatio(float(scale))
     return QIcon(px)
 
 
@@ -48,28 +48,25 @@ def _make_dark_icon(b64_str, display_size=22):
     """Render SVG as a dark (near-black) icon for use on white backgrounds."""
     data = _b64.b64decode(b64_str)
     renderer = QSvgRenderer(data)
-    size = display_size * 4
-    # Render white SVG on transparent background
+    scale = 4
+    size = display_size * scale
     white_px = QPixmap(size, size)
     white_px.fill(Qt.transparent)
     p = QPainter(white_px)
     p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.SmoothPixmapTransform)
     renderer.render(p)
     p.end()
-    # Convert white pixels to dark by using the alpha as a mask
     dark_px = QPixmap(size, size)
     dark_px.fill(Qt.transparent)
     p2 = QPainter(dark_px)
     p2.setRenderHint(QPainter.Antialiasing)
-    # Draw dark color rectangles masked by the icon shape
     p2.setCompositionMode(QPainter.CompositionMode_Source)
-    p2.drawPixmap(0, 0, white_px)          # copy alpha from white icon
+    p2.drawPixmap(0, 0, white_px)
     p2.setCompositionMode(QPainter.CompositionMode_SourceIn)
-    p2.fillRect(0, 0, size, size, QColor("#1a1a2a"))   # fill with dark color
+    p2.fillRect(0, 0, size, size, QColor("#1a1a2a"))
     p2.end()
-    dark_px = dark_px.scaled(display_size * 2, display_size * 2,
-                              Qt.KeepAspectRatio, Qt.SmoothTransformation)
-    dark_px.setDevicePixelRatio(2.0)
+    dark_px.setDevicePixelRatio(float(scale))
     return QIcon(dark_px)
 
 
@@ -189,9 +186,10 @@ QFrame#divider {{ background: {C_BORDER}; max-height: 1px; border: none; }}
 """
 
 BTN_STYLE_NORMAL = "background: rgba(255,255,255,0.15); border: none; border-radius: 26px; color: white; font-size: 19px; min-width: 52px; max-width: 52px; min-height: 52px; max-height: 52px;"
+BTN_STYLE_RING   = "background: rgba(255,255,255,0.22); border: 2.5px solid rgba(255,255,255,0.85); border-radius: 26px; color: white; font-size: 19px; min-width: 52px; max-width: 52px; min-height: 52px; max-height: 52px;"
 BTN_STYLE_ACTIVE = "background: rgba(255,255,255,0.35); border: 2px solid white; border-radius: 26px; color: white; font-size: 19px; min-width: 52px; max-width: 52px; min-height: 52px; max-height: 52px;"
-BTN_STYLE_SHUFFLE_ON = "background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #7c74ff,stop:1 #ff758e); border: 3px solid rgba(255,255,255,0.95); border-radius: 26px; color: white; font-size: 19px; font-weight: 900; min-width: 52px; max-width: 52px; min-height: 52px; max-height: 52px;"
-BTN_STYLE_REPEAT_ON  = "background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #7c74ff,stop:1 #ff758e); border: 3px solid rgba(255,255,255,0.95); border-radius: 26px; color: white; font-size: 18px; font-weight: 900; min-width: 52px; max-width: 52px; min-height: 52px; max-height: 52px;"
+BTN_STYLE_SHUFFLE_ON = "background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #ffffff,stop:0.15 #b8b0ff,stop:1 #ff6584); border: 3px solid white; border-radius: 26px; color: white; font-size: 19px; font-weight: 900; min-width: 52px; max-width: 52px; min-height: 52px; max-height: 52px;"
+BTN_STYLE_REPEAT_ON  = "background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #ffffff,stop:0.15 #b8b0ff,stop:1 #ff6584); border: 3px solid white; border-radius: 26px; color: white; font-size: 18px; font-weight: 900; min-width: 52px; max-width: 52px; min-height: 52px; max-height: 52px;"
 
 
 class NowPlayingPanel(QWidget):
@@ -255,11 +253,13 @@ class NowPlayingPanel(QWidget):
         play_style = """
             QPushButton {
                 background: white; border: none; border-radius: 32px;
-                color: #1a1a2a; font-size: 20px; font-weight: bold;
+                color: #1a1a2a; font-size: 24px; font-weight: bold;
                 min-width: 64px; max-width: 64px; min-height: 64px; max-height: 64px;
+                padding: 0px; margin: 0px;
             }
             QPushButton:hover { background: rgba(255,255,255,0.85); }
         """
+        small_btn_style = BTN_STYLE_NORMAL + " padding: 0px; margin: 0px;"
 
         self.shuffle_btn    = QPushButton()
         self.prev_btn       = QPushButton("⏮")
@@ -267,7 +267,10 @@ class NowPlayingPanel(QWidget):
         self.next_btn       = QPushButton("⏭")
         self.repeat_btn     = QPushButton()
 
-        for btn in (self.shuffle_btn, self.prev_btn, self.next_btn, self.repeat_btn):
+        for btn in (self.prev_btn, self.next_btn):
+            btn.setStyleSheet(BTN_STYLE_NORMAL)
+            btn.setCheckable(False)
+        for btn in (self.shuffle_btn, self.repeat_btn):
             btn.setStyleSheet(BTN_STYLE_NORMAL)
             btn.setCheckable(False)
         self.shuffle_btn.setCheckable(True)
@@ -315,6 +318,10 @@ class NowPlayingPanel(QWidget):
         self._idle_timer = QTimer()
         self._idle_timer.setSingleShot(True)
         self._idle_timer.timeout.connect(self._fade_controls_out)
+
+        # Controls start fully visible (no song playing yet)
+        self._ctrl_opacity.setOpacity(1.0)
+        self._controls_visible = True
 
     # ── Mouse: show controls on move ───────────────────────────────────
     def mouseMoveEvent(self, event):
@@ -370,7 +377,7 @@ class NowPlayingPanel(QWidget):
         self._ctrl_anim.setDuration(300)
         self._ctrl_anim.setEasingCurve(QEasingCurve.InCubic)
         self._ctrl_anim.setStartValue(float(self._ctrl_opacity.opacity()))
-        self._ctrl_anim.setEndValue(0.35)
+        self._ctrl_anim.setEndValue(0.0)
         self._ctrl_anim.start()
 
     def _fade_controls_in(self):
@@ -678,7 +685,7 @@ class MusicRecorderApp(QWidget):
             return
         self.music_list.setIconSize(QSize(44, 44))
         for f in sorted(os.listdir(MUSIC_FOLDER), key=str.lower):
-            if not f.endswith((".mp3", ".wav")):
+            if not f.lower().endswith((".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".wma", ".aiff", ".aif")):
                 continue
             path = os.path.join(MUSIC_FOLDER, f)
             item = QListWidgetItem(" " + self.clean_name(f))
@@ -732,9 +739,9 @@ class MusicRecorderApp(QWidget):
         if not item:
             return
         path = os.path.join(MUSIC_FOLDER, item.data(Qt.UserRole))
-        pygame.mixer.music.load(path)
+        self._load_audio(path)
         pygame.mixer.music.play()
-        self.track_length_ms = int(pygame.mixer.Sound(path).get_length() * 1000)
+        self.track_length_ms = self._get_length_ms(path)
         self.music_slider.setValue(0)
         self.music_time_left.setText("0:00")
         self.music_time_right.setText(self.format_time(self.track_length_ms))
@@ -801,23 +808,25 @@ class MusicRecorderApp(QWidget):
     def toggle_shuffle(self):
         self.shuffle_enabled = self.shuffle_btn.isChecked()
         if self.shuffle_enabled:
+            self._shuffle_was_on = True
             self.shuffle_btn.setStyleSheet(BTN_STYLE_SHUFFLE_ON)
-            self.shuffle_btn.setIcon(_icon_from_b64(_REPEAT_PNG_B64, 30))
-            self.shuffle_btn.setIconSize(QSize(30, 30))
         else:
-            self.shuffle_btn.setStyleSheet(BTN_STYLE_NORMAL)
-            self.shuffle_btn.setIcon(_icon_from_b64(_REPEAT_PNG_B64, 30))
-            self.shuffle_btn.setIconSize(QSize(30, 30))
+            # Show ring only if it was previously turned on
+            self.shuffle_btn.setStyleSheet(BTN_STYLE_RING if self._shuffle_was_on else BTN_STYLE_NORMAL)
+        self.shuffle_btn.setIcon(_icon_from_b64(_REPEAT_PNG_B64, 30))
+        self.shuffle_btn.setIconSize(QSize(30, 30))
 
     def toggle_repeat(self):
         self.repeat_count = (self.repeat_count + 1) % 3
+        if self.repeat_count > 0:
+            self._repeat_was_on = True
         self._update_repeat_btn()
 
     def _update_repeat_btn(self):
         """Refresh repeat button style and icon based on current repeat_count."""
         if self.repeat_count == 0:
-            # Off — normal glass style, white SVG icon
-            self.repeat_btn.setStyleSheet(BTN_STYLE_NORMAL)
+            # Show ring only if repeat was previously used
+            self.repeat_btn.setStyleSheet(BTN_STYLE_RING if self._repeat_was_on else BTN_STYLE_NORMAL)
             self.repeat_btn.setIcon(_icon_from_b64(_SHUFFLE_PNG_B64, 30))
             self.repeat_btn.setIconSize(QSize(30, 30))
             self.repeat_btn.setText("")
@@ -1103,6 +1112,63 @@ class MusicRecorderApp(QWidget):
         else:
             self.progress_timer.start(200)
 
+    # ─── Multi-format audio helpers ───────────────────────────────────────────
+    def _load_audio(self, filepath):
+        """Load any audio format into pygame, converting via pydub if needed."""
+        ext = os.path.splitext(filepath)[1].lower()
+        native = (".mp3", ".wav", ".ogg", ".opus")
+
+        # Clean up previous temp file
+        tmp = getattr(self, '_audio_tmp_file', None)
+        if tmp and os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except Exception:
+                pass
+        self._audio_tmp_file = None
+
+        if ext in native:
+            pygame.mixer.music.load(filepath)
+            return
+
+        # Try pydub for non-native formats (flac, m4a, aac, wma, aiff, etc.)
+        try:
+            from pydub import AudioSegment
+            import tempfile
+            audio = AudioSegment.from_file(filepath)
+            tmp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
+            tmp.close()
+            audio.export(tmp.name, format="wav")
+            self._audio_tmp_file = tmp.name
+            pygame.mixer.music.load(tmp.name)
+            return
+        except Exception:
+            pass
+
+        # Last resort: try loading directly
+        try:
+            pygame.mixer.music.load(filepath)
+        except Exception as e:
+            print(f"Cannot load {filepath}: {e}")
+
+    def _get_length_ms(self, filepath):
+        """Get track duration in ms supporting all audio formats."""
+        # Try mutagen first — supports all formats accurately
+        try:
+            import mutagen
+            audio = mutagen.File(filepath)
+            if audio is not None and audio.info.length:
+                return int(audio.info.length * 1000)
+        except Exception:
+            pass
+        # Fallback: use pygame on the loaded file
+        try:
+            tmp = getattr(self, '_audio_tmp_file', None)
+            src = tmp if tmp and os.path.exists(tmp) else filepath
+            return int(pygame.mixer.Sound(src).get_length() * 1000)
+        except Exception:
+            return 0
+
     def reset_playback(self):
         pygame.mixer.music.stop()
         self.progress_timer.stop()
@@ -1126,6 +1192,7 @@ class MusicRecorderApp(QWidget):
         self.play_pause_btn.setText("▶")
         self.album_art.setCover(None)
         self.album_art.setPlaying(False)
+
 
     # ─── Keyboard Controls ────────────────────────────────────────────────────
     # Zones:    'tabs' → 'controls' → 'library'  (up/down to move between)
@@ -1155,10 +1222,11 @@ class MusicRecorderApp(QWidget):
                             border: none;
                             border-radius: 32px;
                             color: #1a1a2a;
-                            font-size: 20px;
+                            font-size: 24px;
                             font-weight: bold;
-                            min-width: 54px; max-width: 54px;
-                            min-height: 54px; max-height: 54px;
+                            min-width: 64px; max-width: 64px;
+                            min-height: 64px; max-height: 64px;
+                            padding: 0px; margin: 0px;
                         }
                     """)
                 else:
@@ -1166,9 +1234,9 @@ class MusicRecorderApp(QWidget):
                         QPushButton {
                             background: white;
                             border: none;
-                            border-radius: 22px;
+                            border-radius: 26px;
                             color: #1a1a2a;
-                            font-size: 16px;
+                            font-size: 19px;
                             font-weight: bold;
                             min-width: 52px; max-width: 52px;
                             min-height: 52px; max-height: 52px;
@@ -1192,10 +1260,11 @@ class MusicRecorderApp(QWidget):
                             border: none;
                             border-radius: 32px;
                             color: white;
-                            font-size: 20px;
+                            font-size: 24px;
                             font-weight: bold;
-                            min-width: 54px; max-width: 54px;
-                            min-height: 54px; max-height: 54px;
+                            min-width: 64px; max-width: 64px;
+                            min-height: 64px; max-height: 64px;
+                            padding: 0px; margin: 0px;
                         }
                     """)
                 else:
@@ -1229,8 +1298,9 @@ class MusicRecorderApp(QWidget):
         play_style = """
             QPushButton {
                 background: white; border: none; border-radius: 32px;
-                color: #1a1a2a; font-size: 20px; font-weight: bold;
+                color: #1a1a2a; font-size: 24px; font-weight: bold;
                 min-width: 64px; max-width: 64px; min-height: 64px; max-height: 64px;
+                padding: 0px; margin: 0px;
             }
             QPushButton:hover { background: rgba(255,255,255,0.85); }
         """
@@ -1238,7 +1308,7 @@ class MusicRecorderApp(QWidget):
         for b in ('prev', 'next', 'repeat'):
             self._btn_widget(b).setStyleSheet(BTN_STYLE_NORMAL)
         # Shuffle keeps its glow if enabled
-        self.shuffle_btn.setStyleSheet(BTN_STYLE_SHUFFLE_ON if self.shuffle_enabled else BTN_STYLE_NORMAL)
+        self.shuffle_btn.setStyleSheet(BTN_STYLE_SHUFFLE_ON if self.shuffle_enabled else (BTN_STYLE_RING if self._shuffle_was_on else BTN_STYLE_NORMAL))
         # Restore shuffle to correct state
         if self.shuffle_enabled:
             self.shuffle_btn.setStyleSheet(BTN_STYLE_SHUFFLE_ON)
