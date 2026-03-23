@@ -89,6 +89,7 @@ python main.py
 - 🌐 Bluetooth audio support
 - 📱 Mobile version
 - ☁️ Cloud sync
+- 📷 Photo and Video support 
 
 ---
 
